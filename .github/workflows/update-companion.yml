@@ -20,6 +20,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Check for a stable Companion update
+        env:
+          COMPANION_RELEASE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/update_companion.py
 
       - name: Commit an available update
