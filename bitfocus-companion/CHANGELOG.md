@@ -1,3 +1,7 @@
+## 0.4.14
+
+- Updated Bitfocus Companion to v5.1.5.
+
 ## 0.4.13
 
 - Updated Bitfocus Companion to v5.1.4.
