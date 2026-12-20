@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -20,17 +22,27 @@ REPOSITORY = "bitfocus/companion/companion"
 ACCEPT_INDEX = "application/vnd.oci.image.index.v1+json"
 
 
-def get_json(url: str, headers: dict[str, str] | None = None) -> tuple[object, object]:
+def get_json(url: str, headers: dict[str, str] | None = None, *, github_token: str = "") -> tuple[object, object]:
     request = urllib.request.Request(url, headers=headers or {})
+    if github_token:
+        # Do not forward the workflow token if the API redirects the request.
+        request.add_unredirected_header("Authorization", f"Bearer {github_token}")
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response), response.headers
 
 
 def latest_release() -> str:
-    payload, _ = get_json(
-        "https://api.github.com/repos/bitfocus/companion/releases/latest",
-        {"Accept": "application/vnd.github+json", "User-Agent": "companion-hass-addon-updater"},
-    )
+    try:
+        payload, _ = get_json(
+            "https://api.github.com/repos/bitfocus/companion/releases/latest",
+            {"Accept": "application/vnd.github+json", "User-Agent": "companion-hass-addon-updater"},
+            github_token=os.environ.get("COMPANION_RELEASE_GITHUB_TOKEN", ""),
+        )
+    except urllib.error.HTTPError as error:
+        # Leave the image pins alone and let the next scheduled run try again.
+        raise RuntimeError(f"GitHub release lookup failed (HTTP {error.code})") from None
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"GitHub release lookup failed: {error.reason}") from None
     tag = payload["tag_name"]
     return tag.removeprefix("v")
 
